@@ -1,3 +1,4 @@
+import { AnimatePresence, motion } from "framer-motion";
 import {
   Check,
   Copy,
@@ -11,18 +12,10 @@ import {
   Volume2,
   VolumeX,
 } from "lucide-react";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 
 import { getCountdownTo2027 } from "./lib/new-year-countdown";
 
-/*
- * Assets — place these files in the public/ folder:
- *   public/card.jpg          — the greeting card artwork
- *   public/music.mp3         — background winter instrumental
- *
- * You can download originals from the Lovable preview while it's live:
- *   https://id-preview--fd1d80c7-e7c6-4a2c-b611-3d0a9364bf0c.lovable.app
- */
 const CARD_IMAGE = "/card.jpg";
 const MUSIC_FILE = "/music.mp3";
 
@@ -38,9 +31,45 @@ function getSearchParams() {
   };
 }
 
+/* ─── Floating Hearts ─── */
+function FloatingHearts() {
+  const hearts = Array.from({ length: 14 }, (_, i) => i);
+  return (
+    <div className="floating-hearts" aria-hidden="true">
+      {hearts.map((i) => {
+        const left = Math.random() * 100;
+        const delay = Math.random() * 3;
+        const duration = 4 + Math.random() * 3;
+        const size = 14 + Math.random() * 12;
+        return (
+          <motion.div
+            key={i}
+            className="floating-heart"
+            style={{ left: `${left}%`, fontSize: size }}
+            animate={{
+              y: [window.innerHeight * 1.1, -window.innerHeight * 0.2],
+              x: [0, 20, -20, 0],
+              opacity: [0, 1, 1, 0],
+            }}
+            transition={{
+              duration,
+              delay,
+              repeat: Infinity,
+              ease: "linear",
+            }}
+          >
+            ♥
+          </motion.div>
+        );
+      })}
+    </div>
+  );
+}
+
 export function App() {
   const search = getSearchParams();
   const isSharedCard = Boolean(search.to?.trim());
+
   const [recipient, setRecipient] = useState(search.to ?? "");
   const [sender, setSender] = useState(search.from ?? "Chayapon");
   const [message, setMessage] = useState(search.note ?? DEFAULT_MESSAGE);
@@ -52,6 +81,21 @@ export function App() {
   const [now, setNow] = useState<Date | null>(null);
   const musicRef = useRef<HTMLAudioElement>(null);
 
+  /* ─── Envelope state machine ─── */
+  const [opened, setOpened] = useState(false);
+  const [pulled, setPulled] = useState(false);
+
+  const openEnvelope = useCallback(() => {
+    if (opened) return;
+    setOpened(true);
+    setTimeout(() => setPulled(true), 900);
+  }, [opened]);
+
+  const closeEnvelope = useCallback(() => {
+    setPulled(false);
+    setTimeout(() => setOpened(false), 400);
+  }, []);
+
   useEffect(() => {
     const updateTime = () => setNow(new Date());
     updateTime();
@@ -61,8 +105,8 @@ export function App() {
 
   const countdown = now ? getCountdownTo2027(now) : null;
   const isMidnightPassed = now !== null && countdown === null;
-  const snowflakes = Array.from({ length: 34 }, (_, index) => index);
-  const fireworkParticles = Array.from({ length: 12 }, (_, index) => index);
+  const snowflakes = Array.from({ length: 34 }, (_, i) => i);
+  const fireworkParticles = Array.from({ length: 12 }, (_, i) => i);
 
   async function makeShareLink(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -73,7 +117,6 @@ export function App() {
     if (safeRecipient) params.set("to", safeRecipient);
     if (safeSender) params.set("from", safeSender);
     if (safeMessage) params.set("note", safeMessage);
-
     const url = new URL("/", window.location.origin);
     url.search = params.toString();
     const nextLink = url.toString();
@@ -99,14 +142,12 @@ export function App() {
   async function toggleMusic() {
     const audio = musicRef.current;
     if (!audio) return;
-
     if (musicPlaying) {
       audio.pause();
       setMusicPlaying(false);
       setMusicNotice("Music paused.");
       return;
     }
-
     try {
       await audio.play();
       setMusicPlaying(true);
@@ -129,7 +170,7 @@ export function App() {
             key={flake}
             style={{
               left: `${(flake * 37) % 100}%`,
-              animationDelay: `-${(flake * 41) % 130 / 10}s`,
+              animationDelay: `-${((flake * 41) % 130) / 10}s`,
               animationDuration: `${9 + (flake % 7)}s`,
               opacity: 0.3 + ((flake * 3) % 6) / 10,
             }}
@@ -147,6 +188,9 @@ export function App() {
         ))}
       </div>
 
+      {/* Floating Hearts on open */}
+      <AnimatePresence>{opened && <FloatingHearts />}</AnimatePresence>
+
       <header className="site-header">
         <a className="brand-lockup" href="/" aria-label="New Year 2027 card home">
           <span className="brand-seal" aria-hidden="true">
@@ -160,7 +204,7 @@ export function App() {
         <button
           className="motion-toggle"
           type="button"
-          onClick={() => setSnowEnabled((enabled) => !enabled)}
+          onClick={() => setSnowEnabled((e) => !e)}
           aria-pressed={snowEnabled}
         >
           <Snowflake size={16} aria-hidden="true" />
@@ -181,94 +225,221 @@ export function App() {
             <>Count down to <em>twenty-seven.</em></>
           )}
         </h1>
-        <p>
-          A sparkling New Year greeting made to share with the people you love.
-        </p>
+        <p>A sparkling New Year greeting made to share with the people you love.</p>
       </section>
 
-      <section className="card-workspace" aria-label="Your New Year greeting card">
-        <div className="card-column">
-          <div className="countdown-heading">
-            <span className="countdown-icon" aria-hidden="true">
-              <Sparkles size={16} />
-            </span>
-            <span>{countdown ? "COUNTING DOWN TO 2027" : "A NEW YEAR IS HERE"}</span>
-            <span className="countdown-date">LOCAL MIDNIGHT · DEC 31</span>
+      {/* ─── Countdown ─── */}
+      <section className="countdown-section" aria-label="Countdown">
+        <div className="countdown-heading">
+          <span className="countdown-icon" aria-hidden="true">
+            <Sparkles size={16} />
+          </span>
+          <span>{countdown ? "COUNTING DOWN TO 2027" : "A NEW YEAR IS HERE"}</span>
+          <span className="countdown-date">LOCAL MIDNIGHT · DEC 31</span>
+        </div>
+        {countdown ? (
+          <div className="countdown-timer" role="timer" aria-live="off">
+            {(
+              [
+                ["days", countdown.days],
+                ["hours", countdown.hours],
+                ["minutes", countdown.minutes],
+                ["seconds", countdown.seconds],
+              ] as const
+            ).map(([label, value]) => (
+              <div className="countdown-unit" key={label}>
+                <span className="countdown-value">{String(value).padStart(2, "0")}</span>
+                <span className="countdown-label">{label}</span>
+              </div>
+            ))}
           </div>
+        ) : now ? (
+          <div className="celebration-banner" role="status">
+            <span className="celebration-text">Happy New Year 2027!</span>
+          </div>
+        ) : (
+          <p className="countdown-arrived" aria-label="Getting your countdown ready">
+            ✨  The year is almost sparkling
+          </p>
+        )}
+      </section>
 
-          {countdown ? (
-            <div className="countdown-timer" role="timer" aria-live="off">
-              {(
-                [
-                  ["days", countdown.days],
-                  ["hours", countdown.hours],
-                  ["minutes", countdown.minutes],
-                  ["seconds", countdown.seconds],
-                ] as const
-              ).map(([label, value]) => (
-                <div className="countdown-unit" key={label}>
-                  <span className="countdown-value">{String(value).padStart(2, "0")}</span>
-                  <span className="countdown-label">{label}</span>
-                </div>
-              ))}
-            </div>
-          ) : now ? (
-            <div className="celebration-banner" role="status">
-              <span className="celebration-text">Happy New Year 2027!</span>
-            </div>
-          ) : (
-            <p className="countdown-arrived" aria-label="Getting your countdown ready">
-              ✨ &nbsp;The year is almost sparkling
-            </p>
-          )}
+      {/* ═══════ ENVELOPE ═══════ */}
+      <section className="envelope-section" aria-label="Greeting card envelope">
+        <div className="envelope-stage" style={{ perspective: "1400px" }}>
+          <div className="envelope-container">
+            {/* 1 — Back pocket */}
+            <div className="envelope-back" />
 
-          <article className="greeting-card" aria-label="Animated card preview">
-            <img
-              className="card-artwork"
-              src={CARD_IMAGE}
-              alt="Fireworks, Christmas tree, Santa, a puppy, snowman, and village celebrating New Year 2027"
-              fetchPriority="high"
+            {/* 2 — Side triangles */}
+            <div
+              className="envelope-sides"
+              style={{
+                clipPath: "polygon(0 0, 50% 60%, 100% 0, 100% 100%, 0 100%)",
+              }}
             />
-            <div className="card-vignette" aria-hidden="true" />
-            <div className="card-top-label">
-              <span>NEW YEAR 2027</span>
-              <Heart size={13} fill="currentColor" aria-hidden="true" />
-            </div>
-            <div className="personal-greeting">
-              <span className="personal-greeting-kicker">
-                A LITTLE WISH, JUST FOR
-              </span>
-              <span className="personal-greeting-name">
-                {recipient.trim() || "YOU"}
-              </span>
-              <span className="personal-greeting-note">
-                {message.trim() || DEFAULT_MESSAGE}
-              </span>
-              <span className="personal-greeting-from">
-                WITH LOVE{sender.trim() ? `, ${sender.trim()}` : ""}
-              </span>
-            </div>
-            <div className="card-bottom-glint" aria-hidden="true">
-              <Sparkles size={15} />
-              <span>Here's to a brilliant new year</span>
-              <Sparkles size={15} />
-            </div>
-          </article>
 
-          <div className="card-caption">
-            <span className="caption-flourish" aria-hidden="true">✦</span>
-            <span>
-              {isMidnightPassed
-                ? "Cheers to a wonderful 2027"
-                : isSharedCard
-                  ? `A little wish for ${recipient}`
-                  : "A keepsake full of New Year magic"}
-            </span>
-            <span className="caption-flourish" aria-hidden="true">✦</span>
+            {/* 3 — Front pocket lip */}
+            <div className="envelope-front" />
+
+            {/* 4 — Top flap */}
+            <motion.div
+              className="envelope-flap"
+              style={{
+                transformStyle: "preserve-3d",
+                transformOrigin: "top center",
+                clipPath: "polygon(0 0, 100% 0, 50% 100%)",
+                zIndex: opened ? 15 : 40,
+              }}
+              animate={{ rotateX: opened ? 180 : 0 }}
+              transition={{ duration: 0.9, ease: [0.65, 0, 0.35, 1] }}
+            />
+
+            {/* 5 — Wax seal */}
+            <AnimatePresence>
+              {!opened && (
+                <motion.button
+                  className="wax-seal"
+                  onClick={openEnvelope}
+                  aria-label="Open envelope"
+                  initial={{ scale: 0, rotate: -30 }}
+                  animate={{ scale: 1, rotate: 0 }}
+                  exit={{ scale: 0, opacity: 0 }}
+                  transition={{
+                    type: "spring",
+                    delay: 0.4,
+                    stiffness: 200,
+                    damping: 14,
+                  }}
+                  whileHover={{ scale: 1.08 }}
+                  whileTap={{ scale: 0.95 }}
+                >
+                  <Heart size={22} fill="currentColor" />
+                </motion.button>
+              )}
+            </AnimatePresence>
+
+            {/* 6 — Card pull-out */}
+            <AnimatePresence>
+              {pulled && (
+                <motion.article
+                  className="pulled-card"
+                  initial={{ y: 40, scale: 0.6, opacity: 0 }}
+                  animate={{ y: -360, scale: 1, opacity: 1 }}
+                  exit={{ y: 40, scale: 0.6, opacity: 0 }}
+                  transition={{ duration: 1.1, ease: [0.22, 1, 0.36, 1] }}
+                  drag="y"
+                  dragConstraints={{ top: -500, bottom: 600 }}
+                  dragElastic={0.1}
+                  whileDrag={{ scale: 1.02 }}
+                >
+                  {/* Staggered reveal */}
+                  <motion.img
+                    className="card-artwork"
+                    src={CARD_IMAGE}
+                    alt="Fireworks over city skyline celebrating New Year 2027"
+                    fetchPriority="high"
+                    initial={{ opacity: 0, scale: 0.9 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    transition={{ delay: 0.5, duration: 0.7 }}
+                  />
+                  <div className="card-content-overlay">
+                    <motion.span
+                      className="card-kicker"
+                      initial={{ opacity: 0, y: 10 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ delay: 0.6, duration: 0.5 }}
+                    >
+                      A LITTLE WISH, JUST FOR
+                    </motion.span>
+                    <motion.h2
+                      className="card-title"
+                      initial={{ opacity: 0, y: 15 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ delay: 0.75, duration: 0.6 }}
+                    >
+                      {recipient.trim() || "YOU"}
+                    </motion.h2>
+                    <motion.span
+                      className="card-subtitle"
+                      initial={{ opacity: 0, y: 10 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ delay: 0.9, duration: 0.5 }}
+                    >
+                      NEW YEAR 2027
+                    </motion.span>
+                    <motion.div
+                      className="card-divider"
+                      initial={{ scaleX: 0 }}
+                      animate={{ scaleX: 1 }}
+                      transition={{ delay: 1.05, duration: 0.5 }}
+                    />
+                    <motion.p
+                      className="card-message"
+                      initial={{ opacity: 0, y: 10 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ delay: 1.2, duration: 0.6 }}
+                    >
+                      {message.trim() || DEFAULT_MESSAGE}
+                    </motion.p>
+                    <motion.span
+                      className="card-closing"
+                      initial={{ opacity: 0 }}
+                      animate={{ opacity: 1 }}
+                      transition={{ delay: 1.5, duration: 0.5 }}
+                    >
+                      Here's to a brilliant new year
+                    </motion.span>
+                    <motion.span
+                      className="card-signature"
+                      initial={{ opacity: 0, y: 8 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ delay: 1.7, duration: 0.5 }}
+                    >
+                      WITH LOVE{sender.trim() ? `, ${sender.trim()}` : ""}
+                    </motion.span>
+                  </div>
+                </motion.article>
+              )}
+            </AnimatePresence>
           </div>
         </div>
 
-        <aside className="editor-column" aria-label="Card settings and sharing">
+        {/* Hint */}
+        <AnimatePresence>
+          {!opened && (
+            <motion.p
+              className="envelope-hint"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ delay: 1, duration: 0.5 }}
+            >
+              Tap the seal to open
+            </motion.p>
+          )}
+        </AnimatePresence>
+
+        {/* Reset */}
+        <AnimatePresence>
+          {pulled && (
+            <motion.button
+              className="close-envelope-btn"
+              onClick={closeEnvelope}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ delay: 1.4, duration: 0.4 }}
+            >
+              Close envelope
+            </motion.button>
+          )}
+        </AnimatePresence>
+      </section>
+
+      {/* ─── Editor / Recipient panel ─── */}
+      <section className="card-workspace" aria-label="Card settings and sharing">
+        <aside className="editor-column">
           {isSharedCard ? (
             <div className="recipient-note">
               <span className="editor-kicker">A PERSONAL HELLO</span>
@@ -321,7 +492,7 @@ export function App() {
                   maxLength={60}
                   placeholder="e.g. Mum, Alex, Teacher"
                   value={recipient}
-                  onChange={(event) => setRecipient(event.target.value)}
+                  onChange={(e) => setRecipient(e.target.value)}
                 />
 
                 <label className="field-label sender-label" htmlFor="sender-name">
@@ -335,7 +506,7 @@ export function App() {
                   maxLength={60}
                   placeholder="Your name"
                   value={sender}
-                  onChange={(event) => setSender(event.target.value)}
+                  onChange={(e) => setSender(e.target.value)}
                 />
 
                 <label className="field-label message-label" htmlFor="card-message">
@@ -347,7 +518,7 @@ export function App() {
                   rows={3}
                   maxLength={240}
                   value={message}
-                  onChange={(event) => setMessage(event.target.value)}
+                  onChange={(e) => setMessage(e.target.value)}
                 />
                 <span className="character-count">{message.length}/240</span>
 
@@ -370,7 +541,7 @@ export function App() {
                         aria-label="Personalized card link"
                         readOnly
                         value={shareLink}
-                        onFocus={(event) => event.currentTarget.select()}
+                        onFocus={(e) => e.currentTarget.select()}
                       />
                       <button
                         className="copy-link-button"
