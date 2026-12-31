@@ -4,6 +4,7 @@ import tailwindcss from "@tailwindcss/vite";
 import { resolve } from "path";
 
 export default defineConfig({
+  base: process.env.GITHUB_PAGES ? "/newyearwishes/" : "/",
   plugins: [react(), tailwindcss()],
   resolve: {
     alias: {
