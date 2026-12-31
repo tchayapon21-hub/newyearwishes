@@ -15,26 +15,26 @@
    ═══════════════════════════════════════════════ */
 
 :root {
-  /* palette — oklch for perceptual uniformity */
-  --night:      oklch(0.18 0.02  260);
-  --night-soft: oklch(0.24 0.02  260);
-  --gold:       oklch(0.82 0.14   85);
-  --gold-muted: oklch(0.68 0.10   85);
-  --cream:      oklch(0.96 0.01   90);
-  --cream-dim:  oklch(0.88 0.02   90);
-  --evergreen:  oklch(0.42 0.08  160);
-  --rose:       oklch(0.65 0.14   15);
+  /* palette — hex fallbacks then oklch overrides */
+  --night:      #1e2235;
+  --night-soft: #2a2f48;
+  --gold:       #d4a843;
+  --gold-muted: #a68340;
+  --cream:      #f5f0e8;
+  --cream-dim:  #ddd5c8;
+  --evergreen:  #3a7a60;
+  --rose:       #c05050;
 
   /* firework burst colors */
-  --burst-gold:   oklch(0.88 0.16  85);
-  --burst-rose:   oklch(0.72 0.16  15);
-  --burst-cream:  oklch(0.94 0.04  90);
-  --burst-teal:   oklch(0.72 0.10 180);
+  --burst-gold:   #e8b840;
+  --burst-rose:   #d06060;
+  --burst-cream:  #f0ebe0;
+  --burst-teal:   #50b0a0;
 
   /* surfaces */
   --page-bg:    var(--night);
-  --card-bg:    oklch(0.14 0.02 260);
-  --card-glass: oklch(0.20 0.02 260 / 0.72);
+  --card-bg:    #161828;
+  --card-glass: rgba(30, 34, 53, 0.72);
 
   /* radii */
   --radius-sm:  6px;
@@ -44,10 +44,35 @@
 
   /* shadows */
   --shadow-card:
-    0 2px  6px oklch(0 0 0 / 0.25),
-    0 8px 28px oklch(0 0 0 / 0.30);
+    0 2px  6px rgba(0,0,0,0.25),
+    0 8px 28px rgba(0,0,0,0.30);
   --shadow-glow:
-    0 0 18px oklch(0.82 0.14 85 / 0.18);
+    0 0 18px rgba(212,168,67,0.18);
+}
+
+/* oklch upgrade for modern browsers */
+@supports (color: oklch(0.5 0.1 0)) {
+  :root {
+    --night:      oklch(0.18 0.02  260);
+    --night-soft: oklch(0.24 0.02  260);
+    --gold:       oklch(0.82 0.14   85);
+    --gold-muted: oklch(0.68 0.10   85);
+    --cream:      oklch(0.96 0.01   90);
+    --cream-dim:  oklch(0.88 0.02   90);
+    --evergreen:  oklch(0.42 0.08  160);
+    --rose:       oklch(0.65 0.14   15);
+    --burst-gold:   oklch(0.88 0.16  85);
+    --burst-rose:   oklch(0.72 0.16  15);
+    --burst-cream:  oklch(0.94 0.04  90);
+    --burst-teal:   oklch(0.72 0.10 180);
+    --card-bg:    oklch(0.14 0.02 260);
+    --card-glass: oklch(0.20 0.02 260 / 0.72);
+    --shadow-card:
+      0 2px  6px oklch(0 0 0 / 0.25),
+      0 8px 28px oklch(0 0 0 / 0.30);
+    --shadow-glow:
+      0 0 18px oklch(0.82 0.14 85 / 0.18);
+  }
 }
 
 

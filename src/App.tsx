@@ -16,8 +16,9 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 
 import { getCountdownTo2027 } from "./lib/new-year-countdown";
 
-const CARD_IMAGE = "/card.jpg";
-const MUSIC_FILE = "/music.mp3";
+const BASE = import.meta.env.BASE_URL;
+const CARD_IMAGE = `${BASE}card.jpg`;
+const MUSIC_FILE = `${BASE}music.mp3`;
 
 const DEFAULT_MESSAGE =
   "Here's to a brand-new year full of dreams, laughter, and bright beginnings. Happy 2027!";
