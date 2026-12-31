@@ -1222,8 +1222,11 @@ body {
 .wax-seal {
   position: absolute;
   z-index: 40;
-  left: calc(50% - 28px);
-  top: calc(50% - 28px);
+  left: 0;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  margin: auto;
   width: 56px;
   height: 56px;
   border-radius: 50%;
@@ -1403,8 +1406,6 @@ body {
   .wax-seal {
     width: 48px;
     height: 48px;
-    left: calc(50% - 24px);
-    top: calc(50% - 24px);
   }
 }
 
